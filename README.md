@@ -34,9 +34,11 @@ mkdir -p downloads logs temp
 # 取得/更新上游原始碼
 ./scripts/update-upstream.sh
 
-# 建置 + 啟動
-podman-compose build
+# 啟動（預設直接拉 CI 打包好的 GHCR 映像）
 podman-compose up -d
+
+# 或：用本機原始碼自行建置
+ANIGAMER_IMAGE=localhost/anigamerplus:latest podman-compose up -d --build
 
 # 狀態 / 日誌 / 重啟 / 停止
 podman-compose ps
@@ -53,16 +55,14 @@ Dashboard：<http://<本機IP>:5000>（本機目前是 <http://172.16.105.2:5000
 （manifest 已確認包含 `linux/amd64` 與 `linux/arm64`）
 
 ```bash
-# 公開套件：直接拉
-podman pull ghcr.io/cyrus0880/ani-gamer-plus:latest
+# compose.yaml 的預設 image 已經是它，直接啟動即可
+podman-compose up -d
 
-# 私有套件：先登入（token 需要 read:packages）
-echo "$GHCR_PAT" | podman login ghcr.io -u cyrus0880 --password-stdin
+# 手動拉取
 podman pull ghcr.io/cyrus0880/ani-gamer-plus:latest
-
-# 用 CI 映像取代本機映像啟動
-ANIGAMER_IMAGE=ghcr.io/cyrus0880/ani-gamer-plus:latest podman-compose up -d
 ```
+
+本機已驗證：`podman pull` 成功、`arch=arm64`，容器以該映像啟動且 Dashboard 正常。
 
 > GHCR 新套件預設為 **private**，匿名 pull 會得到 `401/403`。
 > 要免登入拉取：repo 頁面右側 → **Packages** → `ani-gamer-plus` →

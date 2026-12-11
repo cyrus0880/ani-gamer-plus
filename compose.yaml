@@ -2,9 +2,9 @@ name: ani-gamer-plus
 
 services:
   ani-gamer-plus:
-    # 本機建置的映像；若要改用 GitHub Actions 打包的映像，設定環境變數：
-    #   ANIGAMER_IMAGE=ghcr.io/<owner>/<repo>:latest podman-compose up -d
-    image: ${ANIGAMER_IMAGE:-localhost/anigamerplus:latest}
+    # 預設使用 GitHub Actions 打包的映像（amd64/arm64 multi-arch）；
+    # 想用本機建置的映像：ANIGAMER_IMAGE=localhost/anigamerplus:latest podman-compose up -d --build
+    image: ${ANIGAMER_IMAGE:-ghcr.io/cyrus0880/ani-gamer-plus:latest}
     build:
       context: ./aniGamerPlus-src
       dockerfile: Dockerfile
