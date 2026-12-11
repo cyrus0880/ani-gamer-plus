@@ -111,9 +111,19 @@ gh run list --workflow=build-image.yml
    改用容器可達位址（例如 `http://10.0.2.2:37627` 或 `network_mode: host`）。
 
 2. **Debian 官方源在該網路下只有約 130 KB/s**，`ffmpeg` 等套件會抓很久。
-   Dockerfile 已改用 USTC 鏡像（實測約 3 MB/s），pip 也走 USTC PyPI 鏡像。
+   Dockerfile 預設用 USTC 鏡像（實測約 3 MB/s），可用 build args 覆寫：
+   `--build-arg APT_MIRROR=deb.debian.org --build-arg PIP_INDEX=https://pypi.org/simple`
+   （workflow 在 GitHub runner 上就是這樣用官方源）。
 
 3. **不需要編譯器**：`lxml 4.9.4`、`gevent 23.9.1` 都有 cp312 wheel（amd64/arm64），
    映像只裝 `ffmpeg`、`ca-certificates`、`tzdata`。
 
 4. **時區**：映像與 compose 都設 `TZ=Asia/Taipei`，日誌/排程時間才正確。
+
+5. **本機不要用 `podman build --platform linux/amd64` 測試**：本機的 x86_64 模擬
+   （`mkeuler` binfmt）無法執行容器，會出現
+   `exec container process (missing dynamic library?) /bin/sh: No such file or directory`；
+   而且 `--platform` pull 會把 `python:3.12-slim` 這個 tag 換成 amd64 版本，之後本地 arm64
+   建置也會跟著壞掉（修法：`podman pull --platform linux/arm64 python:3.12-slim`）。
+   amd64 的驗證交給 CI；已確認所有原生依賴（lxml / gevent / greenlet / cffi / curl_cffi）
+   在 amd64 都有 cp312 wheel。
