@@ -2,6 +2,11 @@
 
 巴哈姆特動畫瘋自動下載工具：[miyouzi/aniGamerPlus](https://github.com/miyouzi/aniGamerPlus)
 
+> 📖 **上游官方說明（原作者 README 原文）→ [UPSTREAM-README.md](UPSTREAM-README.md)**
+> 內容包含完整 `config.json` 每個欄位說明、命令行參數、`sn_list.txt` 格式、
+> `aniGamer.db` 欄位、Cookie / ja3 / akamai 指紋設定、代理與 FTP 上傳等。
+> 本檔案只講「這個 repo 的 Podman + CI 部署方式」。
+
 本專案 = 部署設定（compose / 設定檔）+ 自製 Dockerfile + GitHub Actions 自動打包，
 產出 **linux/amd64 + linux/arm64** 兩種架構的映像（官方 `tonypepe/anigamerplus` 只有 amd64，
 在 arm64 機器上會 `no image found in image index for architecture arm64`）。
@@ -14,6 +19,7 @@
 ├── Dockerfile                    # 本專案映像（ffmpeg + 無需編譯器的 pip 依賴）
 ├── docker-entrypoint.sh          # 啟動時生成設定檔 + symlink 到 /app/data
 ├── scripts/update-upstream.sh    # 取得/更新上游原始碼到 aniGamerPlus-src/
+├── UPSTREAM-README.md            # 上游原作者 README 原文快照（完整功能／config 說明）
 ├── config.example.json           # 參考用（容器實際用官方 config-sample.json 生成）
 ├── data/                         # ★ 唯一的持久化目錄（bind mount，不進版控）
 └── .github/workflows/build-image.yml  # CI：多架構打包並推到 GHCR
@@ -70,6 +76,17 @@ podman pull ghcr.io/cyrus0880/ani-gamer-plus:latest
 ```
 
 本機已驗證：`podman pull` 成功、`arch=arm64`，容器以該映像啟動且 Dashboard 正常。
+
+> ghcr.io 在部分網路會出現 `unexpected EOF`（大 blob 傳輸中斷）。Podman 4.9 的 `pull`
+> 沒有 `--retry`，用 skopeo 重試比較穩：
+> ```bash
+> skopeo copy --retry-times 8 \
+>   --src-authfile ~/.config/containers/auth.json \
+>   docker://ghcr.io/cyrus0880/ani-gamer-plus:latest \
+>   containers-storage:ghcr.io/cyrus0880/ani-gamer-plus:latest
+> ```
+> 若一直失敗，改用本機建置的映像：
+> `ANIGAMER_IMAGE=localhost/anigamerplus:latest podman-compose up -d --build`
 
 > GHCR 新套件預設為 **private**，匿名 pull 會得到 `401/403`。
 > 要免登入拉取：repo 頁面右側 → **Packages** → `ani-gamer-plus` →
