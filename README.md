@@ -77,16 +77,21 @@ podman pull ghcr.io/cyrus0880/ani-gamer-plus:latest
 
 本機已驗證：`podman pull` 成功、`arch=arm64`，容器以該映像啟動且 Dashboard 正常。
 
-> ghcr.io 在部分網路會出現 `unexpected EOF`（大 blob 傳輸中斷）。Podman 4.9 的 `pull`
-> 沒有 `--retry`，用 skopeo 重試比較穩：
-> ```bash
-> skopeo copy --retry-times 8 \
->   --src-authfile ~/.config/containers/auth.json \
->   docker://ghcr.io/cyrus0880/ani-gamer-plus:latest \
->   containers-storage:ghcr.io/cyrus0880/ani-gamer-plus:latest
-> ```
-> 若一直失敗，改用本機建置的映像：
-> `ANIGAMER_IMAGE=localhost/anigamerplus:latest podman-compose up -d --build`
+> **本機（172.16.105.2）到 ghcr.io 的大 blob 傳輸不可靠**：會出現 `unexpected EOF` /
+> `connection reset by peer`（直連與走代理都試過，50 分鐘只下載 22 MB）。處理方式：
+>
+> - `compose.yaml` 設了 `pull_policy: missing` → 有本地映像就不會去 registry 拉
+> - 本地建置的映像已 `podman tag localhost/anigamerplus:latest ghcr.io/cyrus0880/ani-gamer-plus:latest`
+>   （同一份 Dockerfile/entrypoint，內容一致）
+> - 網路正常的機器照常 `podman pull` 即可；若仍中斷，用 skopeo 重試：
+>   ```bash
+>   skopeo copy --retry-times 8 \
+>     --src-authfile ~/.config/containers/auth.json \
+>     docker://ghcr.io/cyrus0880/ani-gamer-plus:latest \
+>     containers-storage:ghcr.io/cyrus0880/ani-gamer-plus:latest
+>   ```
+> - 若一直失敗，直接用本機建置：
+>   `ANIGAMER_IMAGE=localhost/anigamerplus:latest podman-compose up -d --build`
 
 > GHCR 新套件預設為 **private**，匿名 pull 會得到 `401/403`。
 > 要免登入拉取：repo 頁面右側 → **Packages** → `ani-gamer-plus` →

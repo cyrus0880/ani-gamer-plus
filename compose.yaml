@@ -16,6 +16,8 @@ services:
         - HTTPS_PROXY=
         - all_proxy=
         - ALL_PROXY=
+    # 有本地映像就不去 registry 拉（這條網路到 ghcr.io 不穩）
+    pull_policy: missing
     container_name: ani-gamer-plus
     environment:
       - TZ=Asia/Taipei
