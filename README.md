@@ -1,0 +1,119 @@
+# aniGamerPlus 部署（Podman Compose + GitHub Actions 多架構打包）
+
+巴哈姆特動畫瘋自動下載工具：[miyouzi/aniGamerPlus](https://github.com/miyouzi/aniGamerPlus)
+
+本專案 = 部署設定（compose / 設定檔）+ 自製 Dockerfile + GitHub Actions 自動打包，
+產出 **linux/amd64 + linux/arm64** 兩種架構的映像（官方 `tonypepe/anigamerplus` 只有 amd64，
+在 arm64 機器上會 `no image found in image index for architecture arm64`）。
+
+## 目錄結構
+
+```
+.
+├── compose.yaml                  # Podman Compose 定義
+├── Dockerfile                    # 本專案映像（ffmpeg + 無需編譯器的 pip 依賴）
+├── config.example.json           # 設定範本（複製成 config.json 使用）
+├── sn_list.txt                   # 自動下載番劇清單
+├── scripts/update-upstream.sh    # 取得/更新上游原始碼到 aniGamerPlus-src/
+└── .github/workflows/build-image.yml  # CI：多架構打包並推到 GHCR
+```
+
+執行期檔案（**不進版控**，見 `.gitignore`）：
+`config.json`、`cookie.txt`、`aniGamer.db`、`downloads/`、`logs/`、`temp/`、`aniGamerPlus-src/`
+
+## 本機部署
+
+```bash
+cd /mnt/linux_share/storage/Users/currentUser/Documents/Container/serv-ani-gamer-plus
+
+# 首次：準備設定
+cp config.example.json config.json    # 已有則略過
+touch cookie.txt aniGamer.db
+mkdir -p downloads logs temp
+
+# 取得/更新上游原始碼
+./scripts/update-upstream.sh
+
+# 建置 + 啟動
+podman-compose build
+podman-compose up -d
+
+# 狀態 / 日誌 / 重啟 / 停止
+podman-compose ps
+podman-compose logs -f
+podman-compose restart
+podman-compose down
+```
+
+Dashboard：<http://<本機IP>:5000>（本機目前是 <http://172.16.105.2:5000>）
+
+### 改用 CI 打包好的映像
+
+```bash
+# 先登入 GHCR（私有套件才需要；公開套件可直接 pull）
+echo "$GHCR_PAT" | podman login ghcr.io -u <github-username> --password-stdin
+
+ANIGAMER_IMAGE=ghcr.io/<owner>/<repo>:latest podman-compose up -d
+```
+
+## CI/CD：GitHub Actions
+
+`.github/workflows/build-image.yml` 會在下列時機自動執行：
+
+| 觸發 | 說明 |
+| --- | --- |
+| `push` 到 `main`/`master`（改到 Dockerfile 或 workflow） | 重新打包 |
+| 每週一 03:00 UTC（cron） | 自動跟上上游 aniGamerPlus 更新 |
+| `workflow_dispatch` | 手動觸發 |
+
+流程：checkout → 抓上游 `miyouzi/aniGamerPlus@master` 原始碼 → 套用本專案 `Dockerfile`
+→ QEMU + Buildx → `linux/amd64,linux/arm64` 建置 → 推到 `ghcr.io/<owner>/<repo>`。
+
+產出的 tag：
+
+- `latest`
+- `sha-<短 commit>`（本 repo 的 commit）
+- `upstream-<上游 commit sha>`（方便回滾到特定上游版本）
+
+映像 metadata 會帶 `org.opencontainers.image.version`（上游版本，例如 `v25.2`）。
+
+### 需要的設定
+
+1. **Repo 權限**：Actions 預設有 `GITHUB_TOKEN`，workflow 已宣告
+   `permissions: packages: write`，可直接推 GHCR，不需要額外 secret。
+2. **首次推送後**：到 repo → *Packages* 把該 package 的可見度設為 public（若要公開 pull）。
+3. **分支名稱**：workflow 監聽 `main` 與 `master`，兩者皆可。
+
+### 手動觸發 / 查看
+
+```bash
+# 用 gh CLI
+gh workflow run "Build and push container image"
+gh run list --workflow=build-image.yml
+
+# 或用網頁：repo → Actions → Build and push container image → Run workflow
+```
+
+## 設定重點
+
+- `config.json` → `dashboard.host` 必須是 `0.0.0.0`，否則容器外連不到 5000 埠。
+- `config.json` → `bangumi_dir` 保持 `""`，實際目錄由 volume 綁定到 `/app/bangumi`（`./downloads`）。
+- 1080P / VIP 需要 `cookie.txt`：瀏覽器**無痕模式**登入動畫瘋（勾「保持登入狀態」）→ F12 複製 Cookie。
+  同時要把該瀏覽器 UA 填到 `config.json` 的 `ua`（Dashboard 有「取得當前 UA」按鈕）。
+- `sn_list.txt` 每行一個 sn，可加 `latest` / `all` / `largest-sn` 與 `#` 註解，`@分類名` 可分子資料夾。
+- `use_dashboard: true`、`dashboard.port: 5000`，與 compose 的 port mapping 一致。
+
+## 建置踩過的坑
+
+1. **Podman 會把 host 代理帶進容器與建置流程。** host 代理是 `http://127.0.0.1:37627`，
+   在容器內指向自己 → `Connection refused`（症狀：`檢查更新失敗`、`該 sn 下真的有動畫？`）。
+   compose.yaml 已用 `environment:` 與 `build.args` 把 `*_proxy` 清空。若必須走代理，
+   改用容器可達位址（例如 `http://10.0.2.2:37627` 或 `network_mode: host`）。
+
+2. **Debian 官方源在該網路下只有約 130 KB/s**，`ffmpeg` 等套件會抓很久。
+   Dockerfile 已改用 USTC 鏡像（實測約 3 MB/s），pip 也走 USTC PyPI 鏡像。
+
+3. **不需要編譯器**：`lxml 4.9.4`、`gevent 23.9.1` 都有 cp312 wheel（amd64/arm64），
+   映像只裝 `ffmpeg`、`ca-certificates`、`tzdata`。
+
+4. **時區**：映像與 compose 都設 `TZ=Asia/Taipei`，日誌/排程時間才正確。

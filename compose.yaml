@@ -1,0 +1,39 @@
+name: ani-gamer-plus
+
+services:
+  ani-gamer-plus:
+    # 本機建置的映像；若要改用 GitHub Actions 打包的映像，設定環境變數：
+    #   ANIGAMER_IMAGE=ghcr.io/<owner>/<repo>:latest podman-compose up -d
+    image: ${ANIGAMER_IMAGE:-localhost/anigamerplus:latest}
+    build:
+      context: ./aniGamerPlus-src
+      dockerfile: Dockerfile
+      # 避免 host 的 http_proxy=127.0.0.1:xxxx 被帶入建置容器
+      args:
+        - http_proxy=
+        - https_proxy=
+        - HTTP_PROXY=
+        - HTTPS_PROXY=
+        - all_proxy=
+        - ALL_PROXY=
+    container_name: ani-gamer-plus
+    environment:
+      - TZ=Asia/Taipei
+      # 清空從 host 繼承的代理設定（host 代理在 127.0.0.1，容器內無法使用）
+      - http_proxy=
+      - https_proxy=
+      - HTTP_PROXY=
+      - HTTPS_PROXY=
+      - all_proxy=
+      - ALL_PROXY=
+    volumes:
+      - ./downloads:/app/bangumi
+      - ./config.json:/app/config.json
+      - ./cookie.txt:/app/cookie.txt
+      - ./sn_list.txt:/app/sn_list.txt
+      - ./aniGamer.db:/app/aniGamer.db
+      - ./logs:/app/logs
+      - ./temp:/app/temp
+    ports:
+      - "5000:5000"
+    restart: unless-stopped

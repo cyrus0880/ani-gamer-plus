@@ -1,0 +1,20 @@
+# === 敏感 / 執行期資料（不要進版控）===
+cookie.txt
+config.json
+aniGamer.db
+aniGamer.db-journal
+aniGamer.db-wal
+aniGamer.db-shm
+
+# 下載內容與暫存
+downloads/
+temp/
+logs/
+
+# 上游原始碼（由 scripts/update-upstream.sh 取得，CI 會自己抓）
+aniGamerPlus-src/
+
+# 其他
+compose.yanml
+*.log
+.DS_Store
