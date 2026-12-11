@@ -12,32 +12,39 @@
 .
 ├── compose.yaml                  # Podman Compose 定義
 ├── Dockerfile                    # 本專案映像（ffmpeg + 無需編譯器的 pip 依賴）
-├── config.example.json           # 設定範本（複製成 config.json 使用）
-├── sn_list.txt                   # 自動下載番劇清單
+├── docker-entrypoint.sh          # 啟動時生成設定檔 + symlink 到 /app/data
 ├── scripts/update-upstream.sh    # 取得/更新上游原始碼到 aniGamerPlus-src/
+├── config.example.json           # 參考用（容器實際用官方 config-sample.json 生成）
+├── data/                         # ★ 唯一的持久化目錄（bind mount，不進版控）
 └── .github/workflows/build-image.yml  # CI：多架構打包並推到 GHCR
 ```
 
-執行期檔案（**不進版控**，見 `.gitignore`）：
-`config.json`、`cookie.txt`、`aniGamer.db`、`downloads/`、`logs/`、`temp/`、`aniGamerPlus-src/`
+### data/ 內容（首次啟動自動生成）
+
+compose 只掛一個目錄 `./data:/app/data`，容器內的程式路徑由 entrypoint 用 symlink 接回來：
+
+| 檔案 / 目錄 | 來源 | 說明 |
+| --- | --- | --- |
+| `config.json` | 官方 `config-sample.json` | 自動把 `dashboard.host` 改為 `0.0.0.0`、`bangumi_dir`/`temp_dir` 留空 |
+| `cookie.txt` | 空檔案 | 需要 1080P 時自行貼入 |
+| `sn_list.txt` | 官方 `sn_list-sample.txt` | 番劇清單 |
+| `aniGamer.db` | 空檔案 | 首次啟動自動建表 |
+| `bangumi/` | 自動建立 | 下載的影片 |
+| `logs/`、`temp/` | 自動建立 | 日誌與下載暫存 |
+
+> 為什麼是 `/app/data` 而不是 `/app`：`/app` 是程式碼目錄，直接掛上去會蓋掉程式本身；
+> 掛 `/app/data` 再由 entrypoint 建 symlink，效果等同「所有資料都在一個資料夾」。
 
 ## 本機部署
 
 ```bash
 cd /mnt/linux_share/storage/Users/currentUser/Documents/Container/serv-ani-gamer-plus
 
-# 首次：準備設定
-cp config.example.json config.json    # 已有則略過
-touch cookie.txt aniGamer.db
-mkdir -p downloads logs temp
-
-# 取得/更新上游原始碼
-./scripts/update-upstream.sh
-
-# 啟動（預設直接拉 CI 打包好的 GHCR 映像）
+# 啟動（預設直接拉 CI 打包好的 GHCR 映像；data/ 內的設定檔會自動生成）
 podman-compose up -d
 
-# 或：用本機原始碼自行建置
+# 或：用本機原始碼自行建置（先抓上游原始碼）
+./scripts/update-upstream.sh
 ANIGAMER_IMAGE=localhost/anigamerplus:latest podman-compose up -d --build
 
 # 狀態 / 日誌 / 重啟 / 停止

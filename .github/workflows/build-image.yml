@@ -36,6 +36,7 @@ jobs:
           curl -fsSL "https://codeload.github.com/${UPSTREAM_REPO}/tar.gz/refs/heads/${UPSTREAM_REF}" \
             | tar xz -C src --strip-components=1
           cp Dockerfile src/Dockerfile
+          cp docker-entrypoint.sh src/docker-entrypoint.sh
           sha=$(curl -fsSL "https://api.github.com/repos/${UPSTREAM_REPO}/commits/${UPSTREAM_REF}" \
             | python3 -c 'import json,sys; print(json.load(sys.stdin)["sha"])')
           version=$(grep -oP "version\s*=\s*['\"]\K[^'\"]+" src/aniGamerPlus.py | head -1 || true)

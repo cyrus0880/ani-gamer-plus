@@ -16,4 +16,5 @@ curl -fsSL "https://codeload.github.com/$UPSTREAM_REPO/tar.gz/refs/heads/$UPSTRE
   | tar xz -C "$DEST" --strip-components=1 --no-same-owner
 
 cp "$ROOT/Dockerfile" "$DEST/Dockerfile"
+cp "$ROOT/docker-entrypoint.sh" "$DEST/docker-entrypoint.sh"
 echo "==> 完成：$(grep -oP 'version\s*=\s*["'"'"']\K[^"'"'"']+' "$DEST/aniGamerPlus.py" | head -1)"

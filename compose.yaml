@@ -27,13 +27,10 @@ services:
       - all_proxy=
       - ALL_PROXY=
     volumes:
-      - ./downloads:/app/bangumi
-      - ./config.json:/app/config.json
-      - ./cookie.txt:/app/cookie.txt
-      - ./sn_list.txt:/app/sn_list.txt
-      - ./aniGamer.db:/app/aniGamer.db
-      - ./logs:/app/logs
-      - ./temp:/app/temp
+      # 所有持久化資料集中在 ./data：
+      #   config.json / cookie.txt / sn_list.txt / aniGamer.db（首次啟動自動生成）
+      #   bangumi/（下載的影片）、logs/、temp/
+      - ./data:/app/data
     ports:
       - "5000:5000"
     restart: unless-stopped

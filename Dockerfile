@@ -6,7 +6,8 @@ ARG PIP_INDEX=https://mirrors.ustc.edu.cn/pypi/simple
 ENV DEBIAN_FRONTEND=noninteractive \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PIP_NO_CACHE_DIR=1 \
-    TZ=Asia/Taipei
+    TZ=Asia/Taipei \
+    DATA_DIR=/app/data
 
 # 加速 apt（Debian trixie 使用 deb822 格式的 sources）；APT_MIRROR=deb.debian.org 即用官方源
 RUN set -eux; \
@@ -25,4 +26,9 @@ RUN pip3 install --timeout 60 --retries 10 \
         -i "${PIP_INDEX}" \
         -r requirements.txt
 
-ENTRYPOINT [ "python3", "-u", "aniGamerPlus.py" ]
+# 資料初始化 + 啟動（config.json / cookie.txt / sn_list.txt / aniGamer.db 自動生成）
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+
+VOLUME ["/app/data"]
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]

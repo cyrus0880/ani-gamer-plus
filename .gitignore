@@ -1,4 +1,5 @@
 # === 敏感 / 執行期資料（不要進版控）===
+data/
 cookie.txt
 config.json
 sn_list.txt
