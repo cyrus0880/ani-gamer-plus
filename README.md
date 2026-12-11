@@ -49,12 +49,25 @@ Dashboard：<http://<本機IP>:5000>（本機目前是 <http://172.16.105.2:5000
 
 ### 改用 CI 打包好的映像
 
-```bash
-# 先登入 GHCR（私有套件才需要；公開套件可直接 pull）
-echo "$GHCR_PAT" | podman login ghcr.io -u <github-username> --password-stdin
+映像位置：`ghcr.io/cyrus0880/ani-gamer-plus:latest`
+（manifest 已確認包含 `linux/amd64` 與 `linux/arm64`）
 
-ANIGAMER_IMAGE=ghcr.io/<owner>/<repo>:latest podman-compose up -d
+```bash
+# 公開套件：直接拉
+podman pull ghcr.io/cyrus0880/ani-gamer-plus:latest
+
+# 私有套件：先登入（token 需要 read:packages）
+echo "$GHCR_PAT" | podman login ghcr.io -u cyrus0880 --password-stdin
+podman pull ghcr.io/cyrus0880/ani-gamer-plus:latest
+
+# 用 CI 映像取代本機映像啟動
+ANIGAMER_IMAGE=ghcr.io/cyrus0880/ani-gamer-plus:latest podman-compose up -d
 ```
+
+> GHCR 新套件預設為 **private**，匿名 pull 會得到 `401/403`。
+> 要免登入拉取：repo 頁面右側 → **Packages** → `ani-gamer-plus` →
+> *Package settings* → *Danger zone* → **Change visibility → Public**。
+> 維持 private 的話就必須 `podman login ghcr.io`。
 
 ## CI/CD：GitHub Actions
 
@@ -65,6 +78,9 @@ ANIGAMER_IMAGE=ghcr.io/<owner>/<repo>:latest podman-compose up -d
 | `push` 到 `main`/`master`（改到 Dockerfile 或 workflow） | 重新打包 |
 | 每週一 03:00 UTC（cron） | 自動跟上上游 aniGamerPlus 更新 |
 | `workflow_dispatch` | 手動觸發 |
+
+首次執行結果：run `48689279970` ✅ success（全 21 步通過），
+產出 tag：`latest`、`sha-6739be2`、`upstream-e8f1f56`。
 
 流程：checkout → 抓上游 `miyouzi/aniGamerPlus@master` 原始碼 → 套用本專案 `Dockerfile`
 → QEMU + Buildx → `linux/amd64,linux/arm64` 建置 → 推到 `ghcr.io/<owner>/<repo>`。
