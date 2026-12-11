@@ -1,6 +1,7 @@
 # === 敏感 / 執行期資料（不要進版控）===
 cookie.txt
 config.json
+sn_list.txt
 aniGamer.db
 aniGamer.db-journal
 aniGamer.db-wal
